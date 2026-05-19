@@ -23,6 +23,11 @@ int getpid(void);
 char* sbrk(int);
 int sleep(int);
 int uptime(void);
+int login(char *username, char *password);
+int whoami(char *buf, int size);
+int useradd(char *username, char *password, int uid);
+int userdel(char *username);
+int passwd(char *username, char *password);
 
 // ulib.c
 int stat(const char*, struct stat*);
@@ -37,3 +42,6 @@ void* memset(void*, int, uint);
 void* malloc(uint);
 void free(void*);
 int atoi(const char*);
+int chmod(char *path, int mode);
+int chown(char *path, int uid, int gid);
+int audit_read(char *buf, int size);

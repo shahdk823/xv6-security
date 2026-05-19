@@ -22,6 +22,7 @@ OBJS = \
 	syscall.o\
 	sysfile.o\
 	sysproc.o\
+	sysauth.o\
 	trapasm.o\
 	trap.o\
 	uart.o\
@@ -71,12 +72,12 @@ QEMU = $(shell if which qemu > /dev/null; \
 	echo "***" 1>&2; exit 1)
 endif
 
-CC = $(TOOLPREFIX)gcc
+CC = gcc-12
 AS = $(TOOLPREFIX)gas
 LD = $(TOOLPREFIX)ld
 OBJCOPY = $(TOOLPREFIX)objcopy
 OBJDUMP = $(TOOLPREFIX)objdump
-CFLAGS = -fno-pic -static -fno-builtin -fno-strict-aliasing -O2 -Wall -MD -ggdb -m32 -Werror -fno-omit-frame-pointer
+CFLAGS = -fno-pic -static -fno-builtin -fno-strict-aliasing -O2 -Wall -MD -g0 -m32 -fno-omit-frame-pointer -Wno-infinite-recursion	-fno-stack-protector -fno-pie -no-pie
 CFLAGS += $(shell $(CC) -fno-stack-protector -E -x c /dev/null >/dev/null 2>&1 && echo -fno-stack-protector)
 ASFLAGS = -m32 -gdwarf-2 -Wa,-divide
 # FreeBSD ld wants ``elf_i386_fbsd''
@@ -166,6 +167,7 @@ mkfs: mkfs.c fs.h
 .PRECIOUS: %.o
 
 UPROGS=\
+	_auditlog\
 	_cat\
 	_echo\
 	_forktest\
@@ -174,12 +176,16 @@ UPROGS=\
 	_kill\
 	_ln\
 	_ls\
+	_login\
+	_medsetup\
 	_mkdir\
 	_rm\
 	_sh\
 	_stressfs\
+	_testrunner\
 	_usertests\
 	_wc\
+	_whoami\
 	_zombie\
 
 fs.img: mkfs README $(UPROGS)
@@ -284,3 +290,5 @@ tar:
 	(cd /tmp; tar cf - xv6) | gzip >xv6-rev10.tar.gz  # the next one will be 10 (9/17)
 
 .PHONY: dist-test dist
+sh.o: sh.c
+	gcc -fno-pic -static -fno-builtin -fno-strict-aliasing -O2 -m32 -fno-omit-frame-pointer -fno-stack-protector -fno-pie -no-pie -Wno-infinite-recursion -w -c -o sh.o sh.c

@@ -23,6 +23,9 @@ struct inode {
   short nlink;
   uint size;
   uint addrs[NDIRECT+1];
+  short uid;          // Owner user ID
+  short gid;          // Owner group ID
+  short mode;         // Permission bits
 };
 
 // table mapping major device number to

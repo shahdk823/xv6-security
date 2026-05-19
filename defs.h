@@ -102,6 +102,8 @@ int             piperead(struct pipe*, char*, int);
 int             pipewrite(struct pipe*, char*, int);
 
 //PAGEBREAK: 16
+// sysauth.c
+void            authinit(void);
 // proc.c
 int             cpuid(void);
 void            exit(void);
@@ -164,6 +166,8 @@ void            idtinit(void);
 extern uint     ticks;
 void            tvinit(void);
 extern struct spinlock tickslock;
+void            audit_log(int, int, int);
+int             audit_read(char*, int);
 
 // uart.c
 void            uartinit(void);

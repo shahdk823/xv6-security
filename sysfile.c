@@ -16,6 +16,30 @@
 #include "file.h"
 #include "fcntl.h"
 
+// Check if current process has permission to access inode
+// mode: 1=read, 2=write
+static int
+checkperm(struct inode *ip, int mode)
+{
+  struct proc *p = myproc();
+
+  // Admin (uid=0) bypasses all checks
+  if(p->uid == 0)
+    return 1;
+
+  // Owner check
+  if(ip->uid == p->uid){
+    if(mode == 1 && (ip->mode & 0400)) return 1; // read
+    if(mode == 2 && (ip->mode & 0200)) return 1; // write
+  }
+
+  // Others check
+  if(mode == 1 && (ip->mode & 0004)) return 1; // read
+  if(mode == 2 && (ip->mode & 0002)) return 1; // write
+
+  return 0; // Permission denied
+}
+
 // Fetch the nth word-sized system call argument as a file descriptor
 // and return both the descriptor and the corresponding struct file.
 static int
@@ -313,6 +337,22 @@ sys_open(void)
       return -1;
     }
   }
+    // Permission check
+    if(ip->mode != 0){
+      if(omode & O_WRONLY || omode & O_RDWR){
+        if(!checkperm(ip, 2)){
+          iunlockput(ip);
+          end_op();
+          return -1; // Write permission denied
+        }
+      } else {
+        if(!checkperm(ip, 1)){
+          iunlockput(ip);
+          end_op();
+          return -1; // Read permission denied
+        }
+      }
+    }
 
   if((f = filealloc()) == 0 || (fd = fdalloc(f)) < 0){
     if(f)
@@ -440,5 +480,67 @@ sys_pipe(void)
   }
   fd[0] = fd0;
   fd[1] = fd1;
+  return 0;
+}
+// chmod - change file permissions
+int
+sys_chmod(void)
+{
+  char *path;
+  int mode;
+  struct inode *ip;
+
+  if(argstr(0, &path) < 0 || argint(1, &mode) < 0)
+    return -1;
+
+  begin_op();
+  if((ip = namei(path)) == 0){
+    end_op();
+    return -1;
+  }
+
+  ilock(ip);
+
+  // Only owner or admin can chmod
+  if(myproc()->uid != 0 && myproc()->uid != ip->uid){
+    iunlockput(ip);
+    end_op();
+    return -1;
+  }
+
+  ip->mode = mode;
+  iupdate(ip);
+  iunlockput(ip);
+  end_op();
+  return 0;
+}
+
+// chown - change file ownership
+int
+sys_chown(void)
+{
+  char *path;
+  int uid, gid;
+  struct inode *ip;
+
+  if(argstr(0, &path) < 0 || argint(1, &uid) < 0 || argint(2, &gid) < 0)
+    return -1;
+
+  // Only admin can chown
+  if(myproc()->uid != 0)
+    return -1;
+
+  begin_op();
+  if((ip = namei(path)) == 0){
+    end_op();
+    return -1;
+  }
+
+  ilock(ip);
+  ip->uid = uid;
+  ip->gid = gid;
+  iupdate(ip);
+  iunlockput(ip);
+  end_op();
   return 0;
 }

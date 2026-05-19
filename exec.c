@@ -99,7 +99,11 @@ exec(char *path, char **argv)
   curproc->sz = sz;
   curproc->tf->eip = elf.entry;  // main
   curproc->tf->esp = sp;
+  int saved_uid = curproc->uid;
+  int saved_gid = curproc->gid;
   switchuvm(curproc);
+  curproc->uid = saved_uid;
+  curproc->gid = saved_gid;
   freevm(oldpgdir);
   return 0;
 

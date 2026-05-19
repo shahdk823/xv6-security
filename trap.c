@@ -8,6 +8,85 @@
 #include "traps.h"
 #include "spinlock.h"
 
+// Audit ring buffer
+#define AUDIT_SIZE 128
+
+struct audit_entry {
+  int pid;
+  int uid;
+  uint tick;
+  int trapno;
+  char name[16];
+};
+
+static struct audit_entry auditbuf[AUDIT_SIZE];
+static int audithead = 0;
+static int auditcount = 0;
+
+// Map trap number to name
+static char*
+trapname(int trapno)
+{
+  switch(trapno){
+    case 64: return "T_SYSCALL";
+    case 32: return "T_IRQ0";
+    case 14: return "T_PGFLT";
+    case 13: return "T_GPFLT";
+    case 8:  return "T_DBLFLT";
+    default: return "T_UNKNOWN";
+  }
+}
+
+// Add entry to audit log
+void
+audit_log(int pid, int uid, int trapno)
+{
+  struct audit_entry *e = &auditbuf[audithead % AUDIT_SIZE];
+  e->pid = pid;
+  e->uid = uid;
+  e->tick = ticks;
+  e->trapno = trapno;
+  safestrcpy(e->name, trapname(trapno), 16);
+  audithead++;
+  if(auditcount < AUDIT_SIZE)
+    auditcount++;
+}
+
+// Read audit log - admin only
+int
+audit_read(char *buf, int size)
+{
+  struct proc *p = myproc();
+  if(p->uid != 0)
+    return -1; // EPERM
+
+  int i, n = 0;
+  char tmp[64];
+  for(i = 0; i < auditcount && n < size - 64; i++){
+    struct audit_entry *e = &auditbuf[i];
+    int len = 0;
+    // format: "pid=X uid=X tick=X trap=NAME\n"
+    char *s = tmp;
+    safestrcpy(s, "pid=", 5); s += 4;
+    // write pid
+    int pid = e->pid;
+    if(pid == 0){ *s++ = '0'; }
+    else {
+      char tmp2[10]; int j = 0;
+      while(pid > 0){ tmp2[j++] = '0' + pid%10; pid/=10; }
+      while(j > 0){ *s++ = tmp2[--j]; }
+    }
+    *s++ = ' ';
+    safestrcpy(s, e->name, 16);
+    while(*s) s++;
+    *s++ = '\n';
+    len = s - tmp;
+    memmove(buf + n, tmp, len);
+    n += len;
+  }
+  return n;
+}
+
 // Interrupt descriptor table (shared by all CPUs).
 struct gatedesc idt[256];
 extern uint vectors[];  // in vectors.S: array of 256 entry pointers
@@ -40,6 +119,7 @@ trap(struct trapframe *tf)
     if(myproc()->killed)
       exit();
     myproc()->tf = tf;
+    audit_log(myproc()->pid, myproc()->uid, tf->trapno);
     syscall();
     if(myproc()->killed)
       exit();

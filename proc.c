@@ -197,6 +197,8 @@ fork(void)
     return -1;
   }
   np->sz = curproc->sz;
+  np->uid = curproc->uid;
+  np->gid = curproc->gid;
   np->parent = curproc;
   *np->tf = *curproc->tf;
 

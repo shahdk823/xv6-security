@@ -89,3 +89,15 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+// sys_audit_read - read audit log (admin only)
+int
+sys_audit_read(void)
+{
+  char *buf;
+  int size;
+
+  if(argptr(0, &buf, 512) < 0 || argint(1, &size) < 0)
+    return -1;
+
+  return audit_read(buf, size);
+}
